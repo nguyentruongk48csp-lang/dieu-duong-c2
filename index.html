@@ -66,6 +66,13 @@ details{margin-top:6px}summary{color:var(--xanh);font-size:14px}
 table{width:100%;border-collapse:collapse;font-size:14.5px}td,th{padding:8px 4px;border-bottom:1px solid var(--vien);text-align:left}td.s,th.s{text-align:right;white-space:nowrap}
 .pct{font-weight:700}.pct.hi{color:var(--do)}.pct.mid{color:#b45309}
 .an{display:none!important}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;display:block;min-height:46px;text-align:left}
+.hai{display:flex;gap:8px}.hai>div{flex:1 1 0;min-width:0}
+.nhan{border:2px solid var(--xanh);background:var(--xanh2);color:var(--xanh);border-radius:12px;padding:13px 14px;font-size:17px;font-weight:700}
+.nhan.chua{border-style:dashed;border-color:var(--vien);background:var(--the);color:var(--mo);font-weight:400}
+#bgds_nhan{border:1px solid var(--vien);border-radius:12px;margin-top:6px;max-height:300px;overflow:auto}#bgds_nhan:empty{display:none}
+#bgds_nhan button{display:block;width:100%;text-align:left;background:var(--the);color:var(--chu);border:0;border-bottom:1px solid var(--vien);padding:13px 12px;font-size:16px}
+#bgds_nhan button:last-child{border-bottom:0}
 .gbuong{font-size:12.5px;font-weight:700;color:var(--mo);margin:10px 0 6px;text-transform:uppercase}
 .gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:7px}
 .gc{border:1.5px solid var(--vien);background:var(--the);color:var(--chu);border-radius:10px;padding:9px 2px;font-size:15px;font-weight:700;text-align:center}
@@ -140,10 +147,11 @@ table{width:100%;border-collapse:collapse;font-size:14.5px}td,th{padding:8px 4px
   <!-- bàn giao -->
   <section id="m-bg" class="an">
     <div class="the"><h2>Bàn giao cho</h2>
-      <div class="chips" id="bggan" style="margin-bottom:8px"></div>
-      <input type="text" id="bgtim" placeholder="Tìm tên điều dưỡng nhận…" oninput="veNhan()" style="margin-bottom:8px">
-      <select id="bgnhan"><option value="">Đang tải danh sách điều dưỡng…</option></select>
-      <div style="display:flex;gap:8px"><div style="flex:1"><label class="o">Ngày</label><input type="date" id="bgngay"></div><div style="flex:1"><label class="o">Giờ</label><input type="time" id="bggio"></div></div>
+      <div id="bgnhan" class="nhan chua">Chưa chọn người nhận</div>
+      <label class="o" for="bgtim">Chọn người nhận (gõ tên hoặc tài khoản)</label>
+      <input type="text" id="bgtim" placeholder="Đang tải danh sách điều dưỡng…" oninput="veNhan()" onfocus="veNhan()" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <div id="bgds_nhan"></div>
+      <div class="hai"><div><label class="o" for="bgngay">Ngày</label><input type="date" id="bgngay"></div><div><label class="o" for="bggio">Giờ</label><input type="time" id="bggio"></div></div>
     </div>
     <div class="the"><h2>Chọn giường</h2>
       <div class="loc"><button onclick="chonCuaToi()">Giường của tôi</button><button onclick="boChon()">Bỏ chọn hết</button></div>
@@ -454,7 +462,7 @@ async function xacMk(){
 }
 function vaoKhoa(k){
   KHOA = k; kho.set('khoa_' + ME.login, JSON.stringify(k));
-  BN = []; $('csout').innerHTML = $('bgout').innerHTML = ''; $('bgnhan').innerHTML = '<option value="">Đang tải danh sách điều dưỡng…</option>'; DDN = null;
+  BN = []; $('csout').innerHTML = $('bgout').innerHTML = ''; NHAN = null; DDN = null; veNhanChon();
   $('khoa').textContent = k.ten; ksPv = k.co_so === 'NB' ? 'co_so' : 'vien';
   ve('home'); taiDs();
 }
@@ -581,22 +589,25 @@ const gioNay = () => { const d = new Date(); return String(d.getHours()).padStar
 async function moBg(){
   if (!$('bgngay').value) $('bgngay').value = iso(new Date());
   if (!$('bggio').value) $('bggio').value = gioNay();
-  if (!DDN) ddJs().then(r => { DDN = r.filter(d => d.login !== ME.login); veNhan(); }).catch(e => tb(e.message, 6000));
-  else veNhan();
+  veNhanChon();
+  if (!DDN) ddJs().then(r => { DDN = r.filter(d => d.login !== ME.login); $('bgtim').placeholder = `Gõ tên hoặc tài khoản (${DDN.length} điều dưỡng)`; }).catch(e => tb(e.message, 6000));
   await dsHua; veChon('bg'); ttCs();
 }
 let DDN = null;
-const ganDay = () => JSON.parse(kho.get('nhan_gan_' + ME.login) || '[]');
-function veNhan(){
-  if (!DDN) return;
-  const q = $('bgtim').value.trim().toLowerCase(), cu = $('bgnhan').value || (ganDay()[0] || '');
-  const ds = DDN.filter(d => !q || d.ten.toLowerCase().includes(q) || d.login.includes(q));
-  $('bgnhan').innerHTML = `<option value="">– Chọn điều dưỡng nhận (${ds.length}) –</option>` + ds.map(d => `<option value="${esc(d.login)}">${esc(d.ten)} (${esc(d.login)})</option>`).join('');
-  if (ds.some(d => d.login === cu)) $('bgnhan').value = cu;
-  if (q && ds.length === 1) $('bgnhan').value = ds[0].login;
-  $('bggan').innerHTML = ganDay().map(lg => DDN.find(d => d.login === lg)).filter(Boolean)
-    .map(d => `<button class="chip gio ${$('bgnhan').value === d.login ? 'on' : ''}" onclick="$('bgtim').value='';$('bgnhan').value='${esc(d.login)}';veNhan()">${esc(d.ten)}</button>`).join('');
+let NHAN = null;                  // người nhận bàn giao: chỉ 1 người
+function veNhanChon(){
+  const el = $('bgnhan');
+  el.className = 'nhan' + (NHAN ? '' : ' chua');
+  el.textContent = NHAN ? `${NHAN.ten} (${NHAN.login})` : 'Chưa chọn người nhận';
 }
+function veNhan(){                       // danh sách để chọn: chỉ hiện khi đang gõ tìm
+  const q = $('bgtim').value.trim().toLowerCase(), el = $('bgds_nhan');
+  if (!DDN || !q) { el.innerHTML = ''; return; }
+  const ds = DDN.filter(d => d.ten.toLowerCase().includes(q) || d.login.includes(q)).slice(0, 30);
+  el.innerHTML = ds.length ? ds.map(d => `<button onclick='chonNhan(${JSON.stringify(d.login)})'>${esc(d.ten)} (${esc(d.login)})</button>`).join('')
+    : '<div class="mo" style="padding:12px">Không thấy điều dưỡng phù hợp.</div>';
+}
+function chonNhan(lg){ NHAN = DDN.find(d => d.login === lg) || null; $('bgtim').value = ''; $('bgds_nhan').innerHTML = ''; $('bgtim').blur(); veNhanChon(); }
 async function soanBg(){
   const tids = daTick(); if (!tids.length) { tb('Chưa chọn bệnh nhân nào'); return; }
   $('nutbg').disabled = true; $('bgout').innerHTML = `<div class="cho">Đang soạn ISBAR cho ${tids.length} bệnh nhân (đọc tờ điều trị, thuốc, kết quả xét nghiệm…)</div>`;
@@ -613,12 +624,11 @@ async function soanBg(){
   } catch (e) { $('bgout').innerHTML = `<div class="kq loi">${esc(e.message)}</div>`; }
 }
 async function taoBg(){
-  const nhan = $('bgnhan').value; if (!nhan) { tb('Chọn điều dưỡng nhận bàn giao'); $('bgnhan').focus(); return; }
+  const nhan = NHAN && NHAN.login; if (!nhan) { tb('Chọn điều dưỡng nhận bàn giao'); $('bgtim').focus(); return; }
   const items = (bgSoan || []).map((x, k) => ({tid: x.tid, text: x.err ? null : $('bgt' + k).value})).filter(x => x.text);
   if (!items.length) return;
-  const ten = $('bgnhan').selectedOptions[0].textContent;
+  const ten = `${NHAN.ten} (${NHAN.login})`;
   if (!confirm(`Tạo phiếu bàn giao ${items.length} bệnh nhân\n${ME.ten} → ${ten}\nlúc ${$('bggio').value} ${$('bgngay').value.split('-').reverse().join('/')}\n\nPhiếu CHƯA KÝ – người giao và người nhận tự ký trên app HIS điện thoại. Đồng ý?`)) return;
-  kho.set('nhan_gan_' + ME.login, JSON.stringify([nhan, ...ganDay().filter(x => x !== nhan)].slice(0, 5)));
   $('nutbg').disabled = true;
   try {
     const r = await goi('bg_tao', {nhan, items, ngay: $('bgngay').value, gio: $('bggio').value});
