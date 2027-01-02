@@ -1,5 +1,5 @@
 /* Lưu sẵn TỆP CHƯƠNG TRÌNH để mở nhanh trên điện thoại. KHÔNG lưu bất kỳ lệnh/dữ liệu nào của HIS (bệnh nhân). */
-const CACHE = 'dd-c2-202701021651';
+const CACHE = 'dd-c2-202701021753';
 const LUU_LAU = [/^https:\/\/cdn\.jsdelivr\.net\/pyodide\//, /^https:\/\/files\.pythonhosted\.org\//];   // bộ chạy Python + gói đọc PDF
 
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'manifest.json', 'icon-192.png']).catch(() => {}))); });
